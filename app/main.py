@@ -19,9 +19,19 @@ async def get_caller_location(request: Request) -> dict:
         Dict containing the caller's IP address and country.
         Taiwan is returned as "taiwan" (lowercase).
     """
-    # Get the client IP address from the request
+    # Get the real client IP address from headers (for production deployment)
     client_ip = None
-    if request.client:
+    
+    # Check for common proxy headers (used by Railway, Render, etc.)
+    forwarded_for = request.headers.get("x-forwarded-for")
+    if forwarded_for:
+        # Take the first IP in case of multiple proxies
+        client_ip = forwarded_for.split(",")[0].strip()
+    elif request.headers.get("x-real-ip"):
+        client_ip = request.headers.get("x-real-ip")
+    elif request.headers.get("cf-connecting-ip"):  # Cloudflare
+        client_ip = request.headers.get("cf-connecting-ip")
+    elif request.client:
         client_ip = request.client.host
     
     # Get location information
